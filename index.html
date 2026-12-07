@@ -446,6 +446,20 @@ footer{border:0;padding:18px 24px 32px;font-size:13px}
 @media(max-width:1100px){.info-list li.arrival{white-space:normal}}
 @media(max-width:650px){.basic-top{grid-template-columns:minmax(0,1fr) 104px;gap:14px}.basic-top>div{display:contents}.person-name{grid-column:1;grid-row:1}.profile-photo{grid-column:2;grid-row:1;width:104px;height:138px}.info-list{grid-column:1/-1;grid-row:2;grid-template-columns:1fr}.info-list li.arrival{white-space:normal}.education-entry{grid-template-columns:minmax(0,1fr) 75px}.education-entry .period{grid-column:1/-1}.education-entry .gpa{grid-column:1/-1}.wrap #intern{padding-top:62px}.intern-tab{font-size:15px;padding:8px 9px}}
 @media(max-width:650px){.portfolio-track{grid-auto-columns:minmax(220px,74vw)}.wrap #works{padding-top:62px}}
+@media(max-width:650px){
+  html{scroll-snap-type:none}
+  .hero,.wrap section{scroll-snap-align:none;scroll-snap-stop:normal}
+  .wrap section{justify-content:flex-start;padding:72px 0 48px}
+  :root{--sidebar-width:min(158px,40vw)}
+  .sidebar{padding:72px 10px 20px}
+  .sidebar .nav a,.sidebar .music-row{font-size:15px;line-height:1.7}
+  .sidebar .nav a.home-link{font-size:17px;gap:6px}
+  .sidebar .home-tree{width:38px;height:46px}
+  .sidebar-open .hero{padding-left:8px;padding-right:8px}
+  .sidebar-open .scroll-tip{font-size:12px}
+  .intern-tabs{gap:5px}
+  .intern-tab{font-size:14px;padding:8px 7px}
+}
 @media(prefers-reduced-motion:reduce){.portfolio-item img{transition:none}}
 
 .hero-scene{width:min(600px,76vw)}
@@ -822,40 +836,39 @@ document.getElementById('msgForm').addEventListener('submit',async e=>{
 });
 
 /* ===== 背景音乐 ===== */
-let ctx=null,timer=null,playing=false,step=0;
-const mel=[523.25,587.33,659.25,783.99,659.25,587.33,523.25,440,523.25,659.25,783.99,880,783.99,659.25,587.33,523.25];
-function tone(f,t,dur,vol,type){
-  const o=ctx.createOscillator(),g=ctx.createGain();
-  o.type=type;o.frequency.value=f;o.connect(g);g.connect(ctx.destination);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.03);
-  g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.start(t);o.stop(t+dur+.05);
+const bgMusic=document.getElementById('bgMusic');
+const musicBtn=document.getElementById('musicBtn');
+const noteIcon=document.getElementById('noteIcon');
+let musicStarted=false,musicBusy=false,musicGeneration=0;
+function syncMusic(){
+  const playing=!bgMusic.paused;
+  musicBtn.classList.toggle('playing',playing);
+  musicBtn.setAttribute('aria-pressed',String(playing));
+  musicBtn.setAttribute('aria-label',playing?'背景音乐：开启':'背景音乐：关闭');
+  noteIcon.classList.toggle('on',playing);
+  noteIcon.textContent=playing?'♫':'♪';
 }
-function tick(){const t=ctx.currentTime+.05;
-  tone(mel[step%mel.length],t,.55,.09,'triangle');
-  if(step%4===0)tone(mel[step%mel.length]/2,t,.9,.05,'sine');step++;}
-const noteIcon=document.getElementById('noteIcon'),bell=document.getElementById('bellSwing');
-function toggleMusic(){
-  playing=!playing;
-  if(playing){
-    if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();
-    if(ctx.state==='suspended')ctx.resume();
-  }
-  document.getElementById('musicBtn').classList.toggle('playing',playing);document.getElementById('musicBtn').setAttribute('aria-pressed',String(playing));document.getElementById('musicBtn').setAttribute('aria-label',playing?'背景音乐：开启':'背景音乐：关闭');
-  if(playing){noteIcon.classList.add('on');noteIcon.textContent='♫';bell?.classList.add('playing');tick();timer=setInterval(tick,420);}
-  else{noteIcon.classList.remove('on');noteIcon.textContent='♪';bell?.classList.remove('playing');clearInterval(timer);timer=null;ctx?.suspend();}
+async function toggleMusic(){
+  if(musicBusy)return;
+  if(!bgMusic.paused){bgMusic.pause();syncMusic();return;}
+  if(!musicStarted)bgMusic.currentTime=0;
+  musicBusy=true;
+  const generation=musicGeneration;
+  try{
+    await bgMusic.play();
+    if(generation!==musicGeneration){bgMusic.pause();return;}
+    musicStarted=true;
+  }catch(error){console.warn('背景音乐播放失败',error);}
+  finally{musicBusy=false;syncMusic();}
 }
-document.getElementById('musicBtn').onclick=toggleMusic;
 function resetMusic(){
-  playing=false;
-  clearInterval(timer);timer=null;
-  ctx?.suspend();
-  const button=document.getElementById('musicBtn');
-  button.classList.remove('playing');
-  button.setAttribute('aria-pressed','false');
-  button.setAttribute('aria-label','背景音乐：关闭');
-  noteIcon.classList.remove('on');noteIcon.textContent='♪';
-  bell?.classList.remove('playing');
+  musicGeneration++;
+  bgMusic.pause();
+  bgMusic.currentTime=0;
+  musicStarted=false;
+  syncMusic();
 }
+musicBtn.addEventListener('click',toggleMusic);
 window.addEventListener('pageshow',resetMusic);
 window.addEventListener('pagehide',resetMusic);
 resetMusic();
@@ -922,5 +935,6 @@ portfolioScrollbar.addEventListener('scroll',()=>{portfolioTrack.scrollLeft=port
 window.addEventListener('resize',sizePortfolioScrollbar);
 sizePortfolioScrollbar();
 </script>
+<audio id="bgMusic" src="assets/audio/ditto.mp3" preload="none" loop hidden></audio>
 </body>
 </html>
